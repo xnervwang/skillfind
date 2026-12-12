@@ -1,0 +1,14 @@
+[project]
+name = "skillfind"
+version = "0.1.0"
+description = "Rank agent skills (SKILL.md files) against a few keywords with BM25F."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.7"
+dependencies = []
+
+[project.scripts]
+skillfind = "skillfind.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
