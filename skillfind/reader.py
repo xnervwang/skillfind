@@ -1,6 +1,7 @@
 """Turn a skill list or skill directories into index entries.
 
-A skill list is a JSON file holding ``[{"name": ..., "path": ..., "invoke": ...}]``:
+A skill list is a JSON file holding ``[{"name": ..., "path": ..., "invoke": ...}]``,
+or an object whose ``"skills"`` key holds that list (other keys are ignored):
 ``path`` points at a SKILL.md (or the directory holding it; relative paths are
 taken from the list file's directory), ``name`` is the name to show, and the
 optional ``invoke`` is what the caller uses to call the skill. Directories are
@@ -36,8 +37,10 @@ def load_catalog(path):
         data = json.load(f)
     base = os.path.dirname(os.path.abspath(path))
     listings, problems = [], []
+    if isinstance(data, dict) and isinstance(data.get("skills"), list):
+        data = data["skills"]
     if not isinstance(data, list):
-        return [], ["%s: expected a JSON list" % path]
+        return [], ["%s: expected a JSON list, or an object with a 'skills' list" % path]
     for n, item in enumerate(data):
         if not isinstance(item, dict) or not isinstance(item.get("path"), str) or not item["path"]:
             problems.append("%s: entry %d has no 'path'" % (path, n))

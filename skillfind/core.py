@@ -19,6 +19,7 @@ K1 = 1.2
 B = 0.75
 
 WORD = re.compile(r"[a-z0-9]+")
+SPACE = re.compile(r"\s+")
 CJK = re.compile(
     "["
     "\u1100-\u11ff"  # Hangul Jamo
@@ -69,15 +70,16 @@ def parse_keywords(keywords):
     """Split keywords into terms.
 
     A keyword that contains a CJK character is one term, matched as a substring
-    of the field text. Any other keyword is split into Latin words, each matched
-    as a whole word.
+    of the field text with whitespace removed from both, so that a keyword and a
+    field that differ only in spacing (as in mixed CJK and Latin text) match.
+    Any other keyword is split into Latin words, each matched as a whole word.
     """
     terms, seen = [], set()
     for raw in keywords:
         for kw in (raw or "").split():
             norm = normalize(kw)
             if CJK.search(norm):
-                found = [("sub", norm)]
+                found = [("sub", SPACE.sub("", norm))]
             else:
                 found = [("word", stem(w)) for w in WORD.findall(norm)]
             for kind, value in found:
@@ -85,12 +87,6 @@ def parse_keywords(keywords):
                     seen.add((kind, value))
                     terms.append(Term(kind, value, kw))
     return terms
-
-
-def _count(field, term):
-    if term.kind == "sub":
-        return field["text"].count(term.value)
-    return field["terms"].get(term.value, 0)
 
 
 class Index(object):
@@ -115,15 +111,26 @@ class Index(object):
             self.docs.append((key, fields, payload))
         n = len(self.docs) or 1
         self.avg = {f: (sum(d[1][f]["len"] for d in self.docs) / n) or 1.0 for f in FIELDS}
+        # Field text without whitespace, for substring terms; built on first use and
+        # kept apart from the caller's feature dicts so those are never modified.
+        self._compact = {}
 
     def __len__(self):
         return len(self.docs)
+
+    def _count(self, field, term):
+        if term.kind == "sub":
+            compact = self._compact.get(id(field))
+            if compact is None:
+                compact = self._compact[id(field)] = SPACE.sub("", field["text"])
+            return compact.count(term.value)
+        return field["terms"].get(term.value, 0)
 
     def combined_tf(self, fields, term):
         """Weighted sum of per-field term counts, each normalized by its own field length."""
         total = 0.0
         for f in FIELDS:
-            raw = _count(fields[f], term)
+            raw = self._count(fields[f], term)
             if raw:
                 norm = 1.0 - self.b + self.b * fields[f]["len"] / self.avg[f]
                 total += self.weights[f] * raw / norm

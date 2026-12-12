@@ -48,6 +48,19 @@ def test_catalog_names_paths_and_invoke(tmp_path, make_skill):
     assert any("entry 2" in p for p in problems)
 
 
+def test_catalog_object_with_skills_key(tmp_path, make_skill):
+    make_skill(tmp_path / "skills" / "one", name="one", description="first")
+    catalog = tmp_path / "list.json"
+    catalog.write_text(json.dumps({"format": 1, "agent": "any", "fits": False,
+                                   "skills": [{"name": "one", "path": str(tmp_path / "skills" / "one" / "SKILL.md")}]}),
+                       encoding="utf-8")
+    entries, problems = entries_for(catalogs=[str(catalog)])
+    assert list(by_name(entries)) == ["one"] and problems == []
+    catalog.write_text(json.dumps({"skills": "not a list"}), encoding="utf-8")
+    entries, problems = entries_for(catalogs=[str(catalog)])
+    assert entries == [] and problems
+
+
 def test_same_file_from_catalog_and_root_is_listed_once(tmp_path, make_skill):
     make_skill(tmp_path / "s" / "one", name="one", description="first")
     catalog = tmp_path / "list.json"

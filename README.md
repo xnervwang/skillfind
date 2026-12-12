@@ -45,11 +45,12 @@ From another directory, put the clone on `PYTHONPATH`: `PYTHONPATH=/path/to/skil
 - `name`: the name to show and to match. If missing, the frontmatter `name` is used, then the directory name.
 - `invoke`: optional. When present it is shown instead of `name`; use it for the name the agent calls.
 - The same file listed twice, or found both in a list and under a `--root`, is searched once.
+- The file may also be an object whose `"skills"` key holds the list; its other keys are ignored.
 
 ## Matching
 
 - Keywords and skill text are both NFKC-normalized and lower-cased, so full-width letters and half-width kana match their usual forms.
-- A keyword that contains a CJK character (Chinese, Japanese kana, Korean) is matched as a substring of the field text, and every occurrence counts. No word segmentation is done: `死元组` matches `回收死元组`, and `锁` matches `表锁`.
+- A keyword that contains a CJK character (Chinese, Japanese kana, Korean) is matched as a substring of the field text, and every occurrence counts. No word segmentation is done: `死元组` matches `回收死元组`, and `锁` matches `表锁`. Whitespace is removed from both the keyword and the field text before this comparison, so `去AI味` matches `去 AI 味`.
 - Any other keyword is split into words (`[a-z0-9]+`) and each word must match a whole word. A plural longer than four letters matches its singular (`skills` matches `skill`).
 - Four fields are searched: the name, the frontmatter `description`, the Markdown headings, and the body.
 - HTML comments are removed before matching. Headings inside fenced code blocks are not counted as headings.

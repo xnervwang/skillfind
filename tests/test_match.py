@@ -40,6 +40,22 @@ def test_mixed_cjk_and_latin_keyword():
     assert keys(idx.search(["ＡＩ翻译"])) == ["translate"]
 
 
+def test_cjk_matching_ignores_whitespace_on_both_sides():
+    idx = index({
+        "tone": {"description": "去 AI 味：改写成自然的说法"},
+        "tuple": {"body": "回收死　元组"},
+        "other": {"description": "AI 工具清单"},
+    })
+    assert keys(idx.search(["去AI味"])) == ["tone"]
+    assert keys(idx.search(["死元组"])) == ["tuple"]
+
+
+def test_latin_matching_still_respects_spaces():
+    idx = index({"split": {"description": "cata log"}, "whole": {"description": "catalog"}})
+    assert keys(idx.search(["catalog"])) == ["whole"]
+    assert set(keys(idx.search(["log"]))) == {"split"}
+
+
 def test_nfkc_folds_width_and_case():
     idx = index({"pdf": {"description": "Extract text from PDF files"}, "kana": {"description": "カタカナの辞書"}})
     assert keys(idx.search(["ＰＤＦ"])) == ["pdf"]
