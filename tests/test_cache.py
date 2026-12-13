@@ -1,10 +1,11 @@
+import io
 import json
 import os
 import stat
 
 import pytest
 
-from skillfind import core, reader, store
+from skillfind import cli, core, reader, store
 
 
 @pytest.fixture
@@ -106,6 +107,24 @@ def test_no_cache_when_nothing_is_writable(tmp_path, make_skill, monkeypatch):
     listings, _ = reader.collect(roots=[str(tmp_path / "s")])
     entries, problems = reader.build_entries(listings, None)
     assert len(entries) == 1 and problems == []
+
+
+def test_search_works_when_no_temporary_directory_exists(tmp_path, make_skill, monkeypatch):
+    blocker = tmp_path / "a-file"
+    blocker.write_text("x", encoding="utf-8")
+    monkeypatch.delenv("SKILLFIND_CACHE_DIR")
+    monkeypatch.setattr(store, "_platform_cache_base", lambda: str(blocker))
+
+    def no_tempdir():
+        raise FileNotFoundError("No usable temporary directory found")
+
+    monkeypatch.setattr(store.tempfile, "gettempdir", no_tempdir)
+    assert store.cache_dir() is None
+    make_skill(tmp_path / "s" / "pdf-tools", name="pdf-tools", description="Extract text from PDF files")
+    out, err = io.StringIO(), io.StringIO()
+    assert cli.main(["--root", str(tmp_path / "s"), "pdf"], out=out, err=err) == 0
+    assert "1. pdf-tools" in out.getvalue() and err.getvalue() == ""
+    assert sorted(os.listdir(str(tmp_path))) == ["a-file", "s"]
 
 
 @pytest.mark.skipif(not hasattr(os, "geteuid"), reason="POSIX ownership and permission bits")
